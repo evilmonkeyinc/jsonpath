@@ -35,39 +35,40 @@ func (token *filterToken) Type() string {
 	return "filter"
 }
 
+// IsTruthy reports whether a filter would include an element for the given value.
+func IsTruthy(evaluation interface{}) bool {
+	if evaluation == nil {
+		return false
+	}
+
+	objType, objValue := getTypeAndValue(evaluation)
+	if objType == nil {
+		return false
+	}
+
+	switch objType.Kind() {
+	case reflect.Bool:
+		return objValue.Bool()
+	case reflect.Array, reflect.Slice, reflect.Map:
+		return objValue.Len() > 0
+	case reflect.String:
+		strValue := objValue.String()
+		if len(strValue) > 1 {
+			if strings.HasPrefix(strValue, "'") && strings.HasSuffix(strValue, "'") {
+				strValue = strValue[1 : len(strValue)-1]
+			} else if strings.HasPrefix(strValue, `"`) && strings.HasSuffix(strValue, `"`) {
+				strValue = strValue[1 : len(strValue)-1]
+			}
+		}
+		return strValue != ""
+	default:
+		return !objValue.IsZero()
+	}
+}
+
 func (token *filterToken) Apply(root, current interface{}, next []Token) (interface{}, error) {
 	if token.expression == "" {
 		return nil, getInvalidExpressionEmptyError()
-	}
-
-	shouldInclude := func(evaluation interface{}) bool {
-		if evaluation == nil {
-			return false
-		}
-
-		objType, objValue := getTypeAndValue(evaluation)
-		if objType == nil {
-			return false
-		}
-
-		switch objType.Kind() {
-		case reflect.Bool:
-			return objValue.Bool()
-		case reflect.Array, reflect.Slice, reflect.Map:
-			return objValue.Len() > 0
-		case reflect.String:
-			strValue := objValue.String()
-			if len(strValue) > 1 {
-				if strings.HasPrefix(strValue, "'") && strings.HasSuffix(strValue, "'") {
-					strValue = strValue[1 : len(strValue)-1]
-				} else if strings.HasPrefix(strValue, `"`) && strings.HasSuffix(strValue, `"`) {
-					strValue = strValue[1 : len(strValue)-1]
-				}
-			}
-			return strValue != ""
-		default:
-			return !objValue.IsZero()
-		}
 	}
 
 	elements := make([]interface{}, 0)
@@ -91,7 +92,7 @@ func (token *filterToken) Apply(root, current interface{}, next []Token) (interf
 				evaluation = nil
 			}
 
-			if shouldInclude(evaluation) {
+			if IsTruthy(evaluation) {
 				elements = append(elements, element)
 			}
 		}
@@ -107,7 +108,7 @@ func (token *filterToken) Apply(root, current interface{}, next []Token) (interf
 				evaluation = nil
 			}
 
-			if shouldInclude(evaluation) {
+			if IsTruthy(evaluation) {
 				elements = append(elements, element)
 			}
 		}

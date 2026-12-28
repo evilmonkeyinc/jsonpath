@@ -1,16 +1,31 @@
 package standard
 
+import "github.com/evilmonkeyinc/jsonpath/token"
+
+// A selector in a conjunction or disjunction should match exactly as it
+// would on its own. Other operands still require a boolean.
+func logicalOperand(arg interface{}, parameters map[string]interface{}) (bool, error) {
+	if selector, ok := arg.(*selectorOperator); ok {
+		value, err := selector.Evaluate(parameters)
+		if err != nil {
+			return false, err
+		}
+		return token.IsTruthy(value), nil
+	}
+	return getBoolean(arg, parameters)
+}
+
 type andOperator struct {
 	arg1, arg2 interface{}
 }
 
 func (op *andOperator) Evaluate(parameters map[string]interface{}) (interface{}, error) {
-	first, err := getBoolean(op.arg1, parameters)
+	first, err := logicalOperand(op.arg1, parameters)
 	if err != nil {
 		return nil, err
 	}
 
-	second, err := getBoolean(op.arg2, parameters)
+	second, err := logicalOperand(op.arg2, parameters)
 	if err != nil {
 		return nil, err
 	}
@@ -23,12 +38,12 @@ type orOperator struct {
 }
 
 func (op *orOperator) Evaluate(parameters map[string]interface{}) (interface{}, error) {
-	first, err := getBoolean(op.arg1, parameters)
+	first, err := logicalOperand(op.arg1, parameters)
 	if err != nil {
 		return nil, err
 	}
 
-	second, err := getBoolean(op.arg2, parameters)
+	second, err := logicalOperand(op.arg2, parameters)
 	if err != nil {
 		return nil, err
 	}
