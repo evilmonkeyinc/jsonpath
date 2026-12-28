@@ -7,6 +7,31 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestFilterSelectorOperands(t *testing.T) {
+	data := `{"store":{"book":[
+		{"isbn":"sample","price":8.99},
+		{"isbn":"","price":10},
+		{"isbn":"free","price":0},
+		{"isbn":"missing"},
+		{"isbn":null,"price":12}
+	]}}`
+	got, err := QueryString("$.store.book[?(@.isbn && @.price)]", data)
+	assert.NoError(t, err)
+	assert.Equal(t, []interface{}{
+		map[string]interface{}{"isbn": "sample", "price": 8.99},
+	}, got)
+
+	values := `[{"key":"text"},{"key":""},{"key":[1]},{"key":[]},{"key":false}]`
+	for _, selector := range []string{"$[?(@.key && true)]", "$[?(false || @.key)]"} {
+		got, err := QueryString(selector, values)
+		assert.NoError(t, err, selector)
+		assert.Equal(t, []interface{}{
+			map[string]interface{}{"key": "text"},
+			map[string]interface{}{"key": []interface{}{float64(1)}},
+		}, got, selector)
+	}
+}
+
 func Benchmark_Selector(b *testing.B) {
 	selectors := []string{
 		"$.store.book[*].author",
